@@ -137,6 +137,7 @@ impl<S: Subscriber> Layer<S> for FileLogLayer {
 fn writer_loop(log_dir: PathBuf, rx: mpsc::Receiver<String>) {
     let mut current_date = String::new();
     let mut writer: Option<BufWriter<File>> = None;
+    let mut open_failed = false;
 
     for line in rx.iter() {
         let now = Local::now();
@@ -148,16 +149,22 @@ fn writer_loop(log_dir: PathBuf, rx: mpsc::Receiver<String>) {
                 let _ = w.flush();
             }
 
+            open_failed = false;
             match open_log_file(&log_dir, &now) {
                 Ok(file) => {
                     writer = Some(BufWriter::new(file));
                     current_date = date_key;
                 }
-                Err(e) => {
-                    eprintln!("[file-logger] Failed to open log file: {}", e);
-                    continue;
+                Err(_) => {
+                    writer = None;
+                    current_date = date_key;
+                    open_failed = true;
                 }
             }
+        }
+
+        if open_failed {
+            continue;
         }
 
         if let Some(ref mut w) = writer {
