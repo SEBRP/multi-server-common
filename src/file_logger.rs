@@ -157,10 +157,24 @@ fn writer_loop(log_dir: PathBuf, rx: mpsc::Receiver<String>, tui_buffer: Option<
                     writer = Some(BufWriter::new(file));
                     current_date = date_key;
                 }
-                Err(_) => {
+                Err(e) => {
                     writer = None;
                     current_date = date_key;
                     open_failed = true;
+                    // Report once per failed rotation attempt — the date
+                    // guard prevents this from firing again until the next
+                    // day (or until `current_date` is cleared by a write
+                    // error).
+                    if let Some(ref buf) = tui_buffer {
+                        buf.push(crate::log_buffer::LogEntry {
+                            timestamp: now.format("%H:%M:%S").to_string(),
+                            level: Level::ERROR,
+                            message: format!(
+                                "[file-logger] Failed to open log file: {e}"
+                            ),
+                            fields: String::new(),
+                        });
+                    }
                 }
             }
         }
