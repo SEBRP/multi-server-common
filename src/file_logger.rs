@@ -14,9 +14,11 @@ use std::sync::mpsc::{self, SyncSender, TrySendError};
 
 use chrono::Local;
 use tracing::field::{Field, Visit};
-use tracing::Subscriber;
+use tracing::{Level, Subscriber};
 use tracing_subscriber::layer::Context;
 use tracing_subscriber::Layer;
+
+use crate::log_buffer::LogBuffer;
 
 /// Channel capacity — holds a burst of messages while the writer thread
 /// catches up.  Oversized on purpose so that we almost never drop.
@@ -39,12 +41,12 @@ pub struct FileLogger {
 /// The writer thread runs until every `FileLogger` clone (and every
 /// [`FileLogLayer`] wrapping one) is dropped, which closes the channel's
 /// send side and lets the thread exit cleanly after flushing.
-pub fn spawn_file_logger(log_dir: PathBuf) -> FileLogger {
+pub fn spawn_file_logger(log_dir: PathBuf, tui_buffer: Option<LogBuffer>) -> FileLogger {
     let (tx, rx) = mpsc::sync_channel::<String>(CHANNEL_CAP);
 
     std::thread::Builder::new()
         .name("file-logger".into())
-        .spawn(move || writer_loop(log_dir, rx))
+        .spawn(move || writer_loop(log_dir, rx, tui_buffer))
         .expect("Failed to spawn file-logger thread");
 
     FileLogger { tx }
@@ -134,7 +136,7 @@ impl<S: Subscriber> Layer<S> for FileLogLayer {
 
 /// The writer thread's main loop.  Blocks on the channel, writes to the
 /// current day's log file, and rotates when the date changes.
-fn writer_loop(log_dir: PathBuf, rx: mpsc::Receiver<String>) {
+fn writer_loop(log_dir: PathBuf, rx: mpsc::Receiver<String>, tui_buffer: Option<LogBuffer>) {
     let mut current_date = String::new();
     let mut writer: Option<BufWriter<File>> = None;
     let mut open_failed = false;
