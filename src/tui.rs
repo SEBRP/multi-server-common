@@ -68,23 +68,33 @@ pub fn common_keybinds() -> Vec<Span<'static>> {
 
 // ────────────────────────────── format helpers ──────────────────────────
 
-/// Format an elapsed [`Duration`] as a human-readable "Xs ago" / "XmYs ago"
-/// string (for heartbeat / last-seen columns).
+/// Format an elapsed [`Duration`] as a human-readable "ago" string
+/// (for heartbeat / last-seen columns).
 pub fn format_elapsed(d: Duration) -> String {
     let secs = d.as_secs();
-    if secs < 60 {
-        format!("{secs}s ago")
+    let m = secs / 60;
+    let h = secs / 3600;
+    let d_val = secs / 86400;
+    if d_val > 0 {
+        format!("{}d{}h ago", d_val, (secs % 86400) / 3600)
+    } else if h > 0 {
+        format!("{}h{:02}m ago", h, (secs % 3600) / 60)
+    } else if m > 0 {
+        format!("{}m{:02}s ago", m, secs % 60)
     } else {
-        format!("{}m{}s ago", secs / 60, secs % 60)
+        format!("{secs}s ago")
     }
 }
 
-/// Format a duration given in whole seconds as "Xs" / "XmYYs" / "XhYYm".
+/// Format a duration given in whole seconds as "Xs" / "XmYYs" / "XhYYm" / "XdYYh".
 pub fn format_duration(secs: u64) -> String {
-    let h = secs / 3600;
+    let d = secs / 86400;
+    let h = (secs % 86400) / 3600;
     let m = (secs % 3600) / 60;
     let s = secs % 60;
-    if h > 0 {
+    if d > 0 {
+        format!("{}d{:02}h", d, h)
+    } else if h > 0 {
         format!("{}h{:02}m", h, m)
     } else if m > 0 {
         format!("{}m{:02}s", m, s)
