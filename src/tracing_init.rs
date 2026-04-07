@@ -6,14 +6,14 @@
 //! 2. A [`TuiLogLayer`] that feeds a shared [`LogBuffer`] for the in-TUI
 //!    log panel.
 //! 3. A [`FileLogLayer`] that writes every line to `<log_dir>/YYYY/MM/DD.log`
-//!    via a dedicated OS thread — only enabled when `log_dir` is provided.
+//!    via a dedicated OS thread.
 //! 4. In headless mode (no TTY), an additional `fmt::layer()` that prints
 //!    to stdout so the logs are visible in `docker logs` / systemd journals.
 //!    In TTY mode this layer is omitted because the TUI owns the screen.
 //!
 //! Pass `is_tty = std::io::stdout().is_terminal()` from the caller.
 
-use std::path::PathBuf;
+use std::path::Path;
 
 use tracing_subscriber::prelude::*;
 use tracing_subscriber::EnvFilter;
@@ -26,18 +26,14 @@ use crate::log_buffer::{LogBuffer, TuiLogLayer};
 /// - `is_tty`: whether stdout is a terminal. When `false`, an stdout fmt
 ///   layer is added so logs show up in `docker logs` / journals.
 /// - `log_buffer`: shared ring buffer the TUI reads from.
-/// - `log_dir`: optional directory for daily-rotated file logs. When
-///   `Some`, a background writer thread is spawned and a `FileLogLayer`
-///   is attached.
-pub fn init_tracing(is_tty: bool, log_buffer: &LogBuffer, log_dir: Option<&str>) {
+/// - `log_dir`: directory for daily-rotated file logs (`YYYY/MM/DD.log`).
+///   A background writer thread is spawned and a `FileLogLayer` is attached.
+pub fn init_tracing(is_tty: bool, log_buffer: &LogBuffer, log_dir: &Path) {
     let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
 
-    let file_layer: Option<FileLogLayer> = log_dir.map(|dir| {
-        let path = PathBuf::from(dir);
-        eprintln!("File logging enabled → {}", path.display());
-        let logger = file_logger::spawn_file_logger(path, Some(log_buffer.clone()));
-        FileLogLayer::new(logger)
-    });
+    eprintln!("File logging enabled → {}", log_dir.display());
+    let logger = file_logger::spawn_file_logger(log_dir.to_path_buf(), Some(log_buffer.clone()));
+    let file_layer = FileLogLayer::new(logger);
 
     let tui_layer = TuiLogLayer::new(log_buffer.clone());
 

@@ -58,30 +58,6 @@ pub fn resolve_config_path(default_path: &str) -> PathBuf {
     }
 }
 
-/// Shared logging configuration.
-///
-/// Every daemon uses daily rotated log files (`YYYY/MM/DD.log`) inside a
-/// configurable directory.  Embed this as `#[serde(default)] pub logging:
-/// LoggingConfig` in your daemon's top-level config struct.
-#[derive(Debug, Clone, serde::Deserialize)]
-pub struct LoggingConfig {
-    /// Directory for daily log files (YYYY/MM/DD.log).
-    #[serde(default = "default_log_dir")]
-    pub log_dir: String,
-}
-
-impl Default for LoggingConfig {
-    fn default() -> Self {
-        Self {
-            log_dir: default_log_dir(),
-        }
-    }
-}
-
-fn default_log_dir() -> String {
-    "logs".to_string()
-}
-
 /// Load and deserialize a TOML config file into any `Deserialize` type.
 pub fn load_config<T: DeserializeOwned>(path: &Path) -> anyhow::Result<T> {
     let content = std::fs::read_to_string(path)

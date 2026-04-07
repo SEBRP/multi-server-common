@@ -23,14 +23,12 @@ Every daemon in the multi-server stack follows the same pattern:
 #### Usage
 
 ```rust
-use multi_server_common::config::{resolve_config_path, load_config, LoggingConfig};
+use multi_server_common::config::{resolve_config_path, load_config};
 use serde::Deserialize;
 
 #[derive(Deserialize)]
 pub struct Config {
     pub your_field: String,
-    #[serde(default)]
-    pub logging: LoggingConfig,  // optional, defaults to "logs"
 }
 
 fn main() -> anyhow::Result<()> {
@@ -40,22 +38,20 @@ fn main() -> anyhow::Result<()> {
 }
 ```
 
-#### Built-in `LoggingConfig`
+### `tracing_init`
+
+**Standardized tracing setup** — every daemon hard-codes its log directory
+under `/var/<daemon-name>/logs/` and passes it to `init_tracing`. The path
+is intentionally not configurable: it's mounted as a Docker named volume in
+the daemon stack.
 
 ```rust
-#[derive(Debug, Clone, Deserialize)]
-pub struct LoggingConfig {
-    /// Directory for daily log files (YYYY/MM/DD.log).
-    /// Default: "logs"
-    pub log_dir: String,
-}
-```
+use multi_server_common::{log_buffer::LogBuffer, tracing_init};
+use std::path::Path;
 
-Embed in your daemon's config with `#[serde(default)]`:
-
-```toml
-[logging]
-log_dir = "/var/log/my-daemon"
+let log_buffer = LogBuffer::new();
+let is_tty = std::io::IsTerminal::is_terminal(&std::io::stdout());
+tracing_init::init_tracing(is_tty, &log_buffer, Path::new("/var/my-daemon/logs"));
 ```
 
 ### `file_logger`
