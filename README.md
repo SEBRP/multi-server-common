@@ -81,6 +81,19 @@ Used by all daemons for persistent audit logs.
 - Reusable UI components (header, footer, panels)
 - Cross-platform (Linux/macOS/Windows) via `ratatui` and `crossterm`
 
+### `metrics_init`
+
+**Shared Prometheus exporter initialization** for all daemons.
+
+- Parses a `host:port` bind address and installs a Prometheus HTTP exporter
+- Customizable builder callback for per-daemon histogram buckets, global labels, etc.
+
+```rust
+use multi_server_common::metrics_init::init_prometheus;
+
+let addr = init_prometheus("0.0.0.0:9100", |b| b)?;
+```
+
 ## Dependencies
 
 - `serde` (with `derive` feature) — configuration deserialization
@@ -89,10 +102,11 @@ Used by all daemons for persistent audit logs.
 - `chrono` — timestamp handling for daily log rotation
 - `ratatui` — TUI rendering
 - `tracing`, `tracing-subscriber` — structured logging
+- `metrics`, `metrics-exporter-prometheus` — Prometheus metrics export
 
 ## Edition
 
-Rust 2024 (MSRV: 1.70+)
+Rust 2024
 
 ## Integration
 
