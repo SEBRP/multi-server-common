@@ -38,14 +38,12 @@ pub fn init_tracing(is_tty: bool, log_buffer: &LogBuffer, log_dir: &Path) {
     let tui_layer = TuiLogLayer::new(log_buffer.clone());
 
     if is_tty {
-        // TUI mode: no stdout fmt layer — the TUI owns the screen.
         tracing_subscriber::registry()
             .with(filter)
             .with(tui_layer)
             .with(file_layer)
             .init();
     } else {
-        // Headless mode: add stdout fmt so logs appear in container logs.
         tracing_subscriber::registry()
             .with(filter)
             .with(tracing_subscriber::fmt::layer().with_target(false))

@@ -20,8 +20,6 @@ use tracing_subscriber::Layer;
 
 use crate::log_buffer::LogBuffer;
 
-/// Channel capacity — holds a burst of messages while the writer thread
-/// catches up.  Oversized on purpose so that we almost never drop.
 const CHANNEL_CAP: usize = 8192;
 
 // ────────────────────────────── public API ──────────────────────────────
@@ -145,7 +143,6 @@ fn writer_loop(log_dir: PathBuf, rx: mpsc::Receiver<String>, tui_buffer: Option<
         let now = Local::now();
         let date_key = now.format("%Y/%m/%d").to_string();
 
-        // Rotate file when the date changes (or on first message).
         if date_key != current_date {
             if let Some(ref mut w) = writer {
                 let _ = w.flush();
@@ -161,10 +158,6 @@ fn writer_loop(log_dir: PathBuf, rx: mpsc::Receiver<String>, tui_buffer: Option<
                     writer = None;
                     current_date = date_key;
                     open_failed = true;
-                    // Report once per failed rotation attempt — the date
-                    // guard prevents this from firing again until the next
-                    // day (or until `current_date` is cleared by a write
-                    // error).
                     if let Some(ref buf) = tui_buffer {
                         buf.push(crate::log_buffer::LogEntry {
                             timestamp: now.format("%H:%M:%S").to_string(),
@@ -191,7 +184,6 @@ fn writer_loop(log_dir: PathBuf, rx: mpsc::Receiver<String>, tui_buffer: Option<
         }
     }
 
-    // Channel closed — flush remaining data.
     if let Some(ref mut w) = writer {
         let _ = w.flush();
     }
