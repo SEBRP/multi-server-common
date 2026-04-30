@@ -1,120 +1,19 @@
 # multi-server-common
 
-Shared library for the multi-server daemon stack. Provides configuration management, logging utilities, and TUI components used across all daemons.
+Shared library for the multi-server daemon stack. Provides configuration loading, logging, TUI components, and Prometheus metrics used across all daemons.
 
 ## Modules
 
-### `config`
+| Module | Source | Description |
+| --- | --- | --- |
+| `config` | [src/config.rs](src/config.rs) | TOML config loading — `resolve_config_path` (handles `--config`/`-c` CLI arg) + `load_config` |
+| `tracing_init` | [src/tracing_init.rs](src/tracing_init.rs) | Tracing setup — TUI subscriber when TTY, file logger otherwise |
+| `file_logger` | [src/file_logger.rs](src/file_logger.rs) | Daily-rotating file logger (`{log_dir}/YYYY/MM/DD.log`), non-blocking MPSC write thread |
+| `log_buffer` | [src/log_buffer.rs](src/log_buffer.rs) | Fixed-size ring buffer for live TUI log display |
+| `tui` | [src/tui.rs](src/tui.rs) | Shared ratatui components — header, footer, panels |
+| `metrics_init` | [src/metrics_init.rs](src/metrics_init.rs) | Prometheus HTTP exporter setup, customizable via builder callback |
 
-**TOML configuration loading** — standardized across all daemons.
-
-Every daemon in the multi-server stack follows the same pattern:
-
-1. **Determine the config file path** via [`resolve_config_path`]:
-   - Checks for `--config <path>` / `-c <path>` CLI argument
-   - Falls back to a default path if none is provided
-   - Handles `--help` / `-h` automatically
-
-2. **Load and deserialize** via [`load_config`]:
-   - Reads the TOML file
-   - Deserializes into your daemon's `Config` struct (any type implementing `serde::Deserialize`)
-   - Returns `anyhow::Result<T>` for ergonomic error handling
-
-#### Usage
-
-```rust
-use multi_server_common::config::{resolve_config_path, load_config};
-use serde::Deserialize;
-
-#[derive(Deserialize)]
-pub struct Config {
-    pub your_field: String,
-}
-
-fn main() -> anyhow::Result<()> {
-    let path = resolve_config_path("config.toml");
-    let config: Config = load_config(&path)?;
-    Ok(())
-}
-```
-
-### `tracing_init`
-
-**Standardized tracing setup** — every daemon hard-codes its log directory
-under `/var/<daemon-name>/logs/` and passes it to `init_tracing`. The path
-is intentionally not configurable: it's mounted as a Docker named volume in
-the daemon stack.
-
-```rust
-use multi_server_common::{log_buffer::LogBuffer, tracing_init};
-use std::path::Path;
-
-let log_buffer = LogBuffer::new();
-let is_tty = std::io::IsTerminal::is_terminal(&std::io::stdout());
-tracing_init::init_tracing(is_tty, &log_buffer, Path::new("/var/my-daemon/logs"));
-```
-
-### `file_logger`
-
-**Thread-safe file logging** with daily rotation.
-
-- Spawns a dedicated OS thread for I/O
-- Writes to `{log_dir}/YYYY/MM/DD.log`
-- Creates directories automatically
-- Non-blocking: logs are queued in an MPSC channel
-
-Used by all daemons for persistent audit logs.
-
-### `log_buffer`
-
-**Ring buffer for TUI display** of recent log lines.
-
-- Fixed-size in-memory buffer
-- Stores recent log events for display in the daemon's TUI
-- Thread-safe: used alongside `file_logger` to show logs in real time
-
-### `tui`
-
-**TUI utilities and components** for daemon terminals.
-
-- Shared rendering logic
-- Reusable UI components (header, footer, panels)
-- Cross-platform (Linux/macOS/Windows) via `ratatui` and `crossterm`
-
-### `metrics_init`
-
-**Shared Prometheus exporter initialization** for all daemons.
-
-- Parses a `host:port` bind address and installs a Prometheus HTTP exporter
-- Customizable builder callback for per-daemon histogram buckets, global labels, etc.
-
-```rust
-use multi_server_common::metrics_init::init_prometheus;
-
-let addr = init_prometheus("0.0.0.0:9100", |b| b)?;
-```
-
-## Dependencies
-
-- `serde` (with `derive` feature) — configuration deserialization
-- `toml` — TOML config file parsing
-- `anyhow` — ergonomic error handling
-- `chrono` — timestamp handling for daily log rotation
-- `ratatui` — TUI rendering
-- `tracing`, `tracing-subscriber` — structured logging
-- `metrics`, `metrics-exporter-prometheus` — Prometheus metrics export
-
-## Edition
-
-Rust 2024
-
-## Integration
-
-This crate is used by:
-
-- **sv-proxy** — Source Engine game server proxy
-- **grpc-daemon** — gRPC connector daemon
-- **voice-relay** — Voice comms relay daemon
+## Usage
 
 Each daemon depends on this via:
 
@@ -122,3 +21,5 @@ Each daemon depends on this via:
 [dependencies]
 multi-server-common = { git = "https://github.com/SEBRP/multi-server-common.git", branch = "main" }
 ```
+
+Used by **sv-proxy**, **grpc-daemon**, and **voice-relay**.
