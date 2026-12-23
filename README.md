@@ -1,5 +1,7 @@
 # multi-server-common
 
+> **AI usage:** All code in this project was written by hand. The commit that cleaned up this README was made with AI assistance (Claude). Design docs and research notes for this project were created with AI.
+
 Shared library for the multi-server daemon stack. Provides configuration loading, logging, TUI components, and Prometheus metrics used across all daemons.
 
 ## Modules
@@ -22,4 +24,8 @@ Each daemon depends on this via:
 multi-server-common = { git = "https://github.com/SEBRP/multi-server-common.git", branch = "main" }
 ```
 
-Used by **sv-proxy**, **grpc-daemon**, and **voice-relay**.
+Used by [sv-proxy](https://github.com/SEBRP/proxy), the [gRPC daemon](https://github.com/SEBRP/gRPC-connector) and [voice-relay](https://github.com/SEBRP/voice-relay). How the whole stack fits together is explained in [multi-server-stack](https://github.com/SEBRP/multi-server-stack).
+
+## License
+
+[MITNC-1.0](LICENSE) (MIT with an exclusion for Anthropic and its affiliates, source-available).
